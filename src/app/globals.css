@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+/* A light, Fiori-like palette. Colour means state: blue is an action, green done, amber waiting
+   on a person, red failed. Everything else is neutral. */
+@theme {
+  --color-page: #f5f6f7;
+  --color-card: #ffffff;
+  --color-line: #e1e4e8;
+  --color-ink: #1d2d3e;
+  --color-muted: #5b738b;
+  --color-faint: #8396a8;
+  --color-brand: #0064d9;
+  --color-brand-dark: #0050ad;
+  --color-brand-soft: #ebf5ff;
+  --color-done: #256f3a;
+  --color-done-soft: #ecf7ee;
+  --color-wait: #a45200;
+  --color-wait-soft: #fff6e0;
+  --color-fail: #b00020;
+  --color-fail-soft: #fdecee;
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+body {
+  background: var(--color-page);
+  color: var(--color-ink);
+}

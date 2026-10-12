@@ -1,0 +1,57 @@
+# Recruiting — a mock HR ERP over Meridian
+
+Where an HR executive works a job requisition from start to finish. Each step runs one of
+Meridian's published HR agents and shows what it returned:
+
+1. **Job description** — *JD Generator* writes it; the hiring manager approves it in Meridian.
+2. **Find candidates** — *Candidate Sourcing* finds people matching the approved JD.
+3. **Score candidates** — *Candidate Scoring* rates each one against the requisition.
+4. **Interviews** — tick candidates; *Candidate Outreach* drafts each message, a person approves
+   it in Meridian, and the interview invite goes out.
+
+When a step waits for an approval it says so, links to Meridian's Approvals, and carries on by
+itself once someone approves. Requisitions and candidates are Meridian's own `Requisitions` and
+`Candidates` tables — this app keeps no data of its own.
+
+## Run it
+
+```bash
+cp .env.example .env.local     # then fill in the shared ERP account
+npm install
+npm run dev                    # http://localhost:3005
+```
+
+## Configuration — one address
+
+| Variable | What |
+|---|---|
+| `MERIDIAN_URL` | the Meridian console this app calls (server-side only). Locally `http://localhost:3001`; in production its public https URL |
+| `MERIDIAN_PUBLIC_URL` | where a person's browser opens Meridian's Approvals (usually the same) |
+| `MERIDIAN_EMAIL` / `MERIDIAN_PASSWORD` | the shared ERP account — a Meridian login. Every run and edit is recorded under it |
+
+Moving to production is changing `MERIDIAN_URL` and `MERIDIAN_PUBLIC_URL`. The account must
+exist on that installation (`make add-user` there).
+
+## How it talks to Meridian
+
+Only `src/lib/meridian.ts` does, from the server — the browser never sees the account or a token.
+
+| Call | Meridian route |
+|---|---|
+| sign in (cached until near expiry) | `POST /api/auth/token` |
+| read / save rows | `GET` · `PUT /api/create/tables/{table}/rows` |
+| the table's columns and choices | `GET /api/create/tables` |
+| start an agent | `POST /api/agents/{agent}/runs` `{inputs}` → `{activity_id, status, returns?}` |
+| how a run is going, and what it returned | `GET /api/agents/{agent}/runs/{id}` → `{status, returns, waiting[]}` |
+
+## Layout
+
+```
+src/lib/meridian.ts          the Meridian client (server-only)
+src/app/actions.ts           what the screens can do (server actions)
+src/app/page.tsx             job requisitions
+src/app/requisitions/new     a new requisition
+src/app/requisitions/[id]    one requisition: details + the hiring flow
+src/components/use-step.ts   one step's run: start, watch (through approvals), remember on reload
+src/components/steps/        the four steps
+```
