@@ -5,6 +5,10 @@ import "./globals.css";
 
 export const metadata: Metadata = { title: "Recruiting", description: "Job requisitions and hiring." };
 
+// Starting an agent answers only when it finishes or first waits for an approval, so a server
+// action can take minutes. On Vercel that is the function's time limit; elsewhere it is ignored.
+export const maxDuration = 300;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">

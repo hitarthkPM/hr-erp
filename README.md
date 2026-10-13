@@ -32,6 +32,15 @@ npm run dev                    # http://localhost:3005
 Moving to production is changing `MERIDIAN_URL` and `MERIDIAN_PUBLIC_URL`. The account must
 exist on that installation (`make add-user` there).
 
+## Deploy (Vercel)
+
+A demo, so the smallest host that runs Next.js: import this repo into Vercel (framework
+auto-detected, no build settings), add the four variables above — both URLs set to the Meridian
+console's public https address, e.g. `https://meridian.southindia.cloudapp.azure.com` — and
+deploy. Every push to `main` redeploys. Nothing is added to Meridian's own servers except the
+shared account. Agent runs can take minutes, so the functions are allowed 300 s (`maxDuration` in
+`src/app/layout.tsx`).
+
 ## How it talks to Meridian
 
 Only `src/lib/meridian.ts` does, from the server — the browser never sees the account or a token.
