@@ -4,8 +4,13 @@ import type { Column, Run } from "@/lib/types";
 
 /**
  * The ONLY code that talks to Meridian. Everything goes to one address — the console
- * (`MERIDIAN_URL`) — as the shared ERP account, whose token is fetched once and reused until
- * shortly before it expires. Moving to production is changing that URL.
+ * (`MERIDIAN_URL`). Moving to production is changing that URL.
+ *
+ * Two credentials, on purpose (13 Oct 2026):
+ * - **Agents run on this app's OWN key** (`MERIDIAN_KEY`, from the agent's Invoke page in Meridian),
+ *   so every run reads "HR ERP" and the key can start and read runs — nothing else.
+ * - **Tables still go as the shared ERP account** (`MERIDIAN_EMAIL`/`_PASSWORD`), whose token is
+ *   fetched once and reused until shortly before it expires: a key does not open tables.
  */
 
 export class MeridianError extends Error {
@@ -37,20 +42,22 @@ async function token(): Promise<string> {
   return session.token;
 }
 
-async function call<T>(method: string, path: string, body?: unknown, retried = false): Promise<T> {
+async function call<T>(method: string, path: string, body?: unknown,
+                      { asKey = false, retried = false } = {}): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${base()}${path}`, {
       method, cache: "no-store",
-      headers: { authorization: `Bearer ${await token()}`, "content-type": "application/json" },
+      headers: { authorization: `Bearer ${asKey ? setting("MERIDIAN_KEY") : await token()}`,
+                 "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
     throw new MeridianError("Meridian could not be reached.");
   }
-  if (response.status === 401 && !retried) {          // the account's token was refused: sign in again
+  if (response.status === 401 && !asKey && !retried) {   // the account's token was refused: sign in again
     session = null;
-    return call<T>(method, path, body, true);
+    return call<T>(method, path, body, { retried: true });
   }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new MeridianError(data.message ?? `Meridian answered ${response.status}`, response.status);
@@ -77,7 +84,7 @@ export async function columns(table: string): Promise<Column[]> {
 /** Start a published agent. It answers when it finishes or first waits for an approval. */
 export async function startRun(agent: string, inputs: Record<string, unknown>): Promise<Run> {
   const started = await call<Run & { status: string }>(
-    "POST", `/api/agents/${encodeURIComponent(agent)}/runs`, { inputs });
+    "POST", `/api/agents/${encodeURIComponent(agent)}/runs`, { inputs }, { asKey: true });
   // Finished in one go: what it returned is already here. Otherwise read it, for what it waits on.
   return ["completed", "failed", "hitl_rejected"].includes(started.status)
     ? { ...started, waiting: [] }
@@ -85,5 +92,6 @@ export async function startRun(agent: string, inputs: Record<string, unknown>): 
 }
 
 export async function readRun(agent: string, activityId: string): Promise<Run> {
-  return call<Run>("GET", `/api/agents/${encodeURIComponent(agent)}/runs/${encodeURIComponent(activityId)}`);
+  return call<Run>("GET", `/api/agents/${encodeURIComponent(agent)}/runs/${encodeURIComponent(activityId)}`,
+                   undefined, { asKey: true });
 }
