@@ -52,17 +52,20 @@ Only `src/lib/meridian.ts` does, from the server — the browser never sees the 
 | sign in (cached until near expiry) | `POST /api/auth/token` |
 | read / save rows | `GET` · `PUT /api/create/tables/{table}/rows` |
 | the table's columns and choices | `GET /api/create/tables` |
-| start an agent | `POST /api/agents/{agent}/runs` `{inputs}` → `{activity_id, status, returns?}` |
+| start an agent | `POST /api/agents/{agent}/runs` `{inputs, run_id}` → `{activity_id, status, returns?}` — the run is `{agent}-{run_id}`, chosen here, so it is watched while this is still open |
 | how a run is going, and what it returned | `GET /api/agents/{agent}/runs/{id}` → `{status, returns, waiting[]}` |
 
 ## Layout
 
 ```
 src/lib/meridian.ts          the Meridian client (server-only)
-src/app/actions.ts           what the screens can do (server actions)
+src/app/actions.ts           saving a requisition, reading candidates (server actions)
+src/app/api/runs/            start a run and read one — routes, not actions: Next.js runs a page's
+                             actions one at a time, and a start can be open for minutes
 src/app/page.tsx             job requisitions
 src/app/requisitions/new     a new requisition
 src/app/requisitions/[id]    one requisition: details + the hiring flow
-src/components/use-step.ts   one step's run: start, watch (through approvals), remember on reload
+src/components/use-step.ts   one step's run: start, watch from the first second (through approvals,
+                             past a failed check, at once on returning to the tab), remember on reload
 src/components/steps/        the four steps
 ```

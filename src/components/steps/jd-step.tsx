@@ -16,7 +16,7 @@ export function JdStep({ requisition, refresh }: StepProps) {
   const busy = step.phase === "running" || step.phase === "waiting";
 
   return (
-    <StepCard number={1} title="Job description" agent="JD Generator" phase={phase} run={step.run} error={step.error}
+    <StepCard number={1} title="Job description" agent="JD Generator" phase={phase} run={step.run} error={step.error} stale={step.stale}
               description="Write the job description from the requisition; the hiring manager approves it."
               action={<RunButton label={approved ? "Write again" : "Write job description"} busy={busy}
                                  onClick={() => step.start({ requisition_id: id })} />}>

@@ -4,9 +4,9 @@ import { StatusChip, type Phase } from "@/components/status-chip";
 import type { Run } from "@/lib/types";
 
 /** One step of the hiring flow: its number on the rail, what it does, its state, and its result. */
-export function StepCard({ number, title, description, agent, phase, run, error, last = false, action, children }: {
+export function StepCard({ number, title, description, agent, phase, run, error, stale = false, last = false, action, children }: {
   number: number; title: string; description: string; agent: string;
-  phase: Phase; run?: Run; error?: string; last?: boolean;
+  phase: Phase; run?: Run; error?: string; stale?: boolean; last?: boolean;
   action?: React.ReactNode; children?: React.ReactNode;
 }) {
   const ring = phase === "done" ? "bg-done text-white" : phase === "failed" ? "bg-fail text-white"
@@ -39,6 +39,9 @@ export function StepCard({ number, title, description, agent, phase, run, error,
               )}
             </p>
           ))}
+          {stale && (phase === "running" || phase === "waiting") && (
+            <p className="mb-3 text-sm text-muted">Meridian did not answer just now — checking again.</p>
+          )}
           {phase === "failed" && error && (
             <p className="mb-3 rounded-md bg-fail-soft px-3 py-2 text-sm text-fail">{error}</p>
           )}

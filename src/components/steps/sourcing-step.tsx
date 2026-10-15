@@ -29,7 +29,7 @@ export function SourcingStep({ requisition, candidates, refresh }: StepProps) {
       }));
 
   return (
-    <StepCard number={2} title="Find candidates" agent="Candidate Sourcing" phase={phase} run={step.run} error={step.error}
+    <StepCard number={2} title="Find candidates" agent="Candidate Sourcing" phase={phase} run={step.run} error={step.error} stale={step.stale}
               description="Search for people whose profiles match the approved job description."
               action={<RunButton label="Find candidates" busy={busy} disabled={!ready}
                                  onClick={() => step.start({ requisition_id: id })} />}>

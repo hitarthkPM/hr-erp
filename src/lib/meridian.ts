@@ -81,10 +81,18 @@ export async function columns(table: string): Promise<Column[]> {
 
 // ── agents ────────────────────────────────────────────────────────────────────────────────────
 
-/** Start a published agent. It answers when it finishes or first waits for an approval. */
-export async function startRun(agent: string, inputs: Record<string, unknown>): Promise<Run> {
+/** The agents this app runs — and the only ones its run routes will pass through. */
+export const AGENTS = new Set(["jd-generator", "candidate-sourcing", "candidate-scoring", "candidate-outreach"]);
+
+/**
+ * Start a published agent. It answers when it finishes or first waits for an approval — which can
+ * be minutes (one model call stalled for four, 15 Oct 2026). So the caller chooses `runId`: the run
+ * is `<agent>-<runId>`, and the page reads it with `readRun` while this request is still open.
+ */
+export async function startRun(agent: string, inputs: Record<string, unknown>, runId?: string): Promise<Run> {
   const started = await call<Run & { status: string }>(
-    "POST", `/api/agents/${encodeURIComponent(agent)}/runs`, { inputs }, { asKey: true });
+    "POST", `/api/agents/${encodeURIComponent(agent)}/runs`,
+    { inputs, ...(runId ? { run_id: runId } : {}) }, { asKey: true });
   // Finished in one go: what it returned is already here. Otherwise read it, for what it waits on.
   return ["completed", "failed", "hitl_rejected"].includes(started.status)
     ? { ...started, waiting: [] }

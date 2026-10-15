@@ -26,7 +26,7 @@ export function ScoringStep({ requisition, candidates, refresh }: StepProps) {
     }));
 
   return (
-    <StepCard number={3} title="Score candidates" agent="Candidate Scoring" phase={phase} run={step.run} error={step.error}
+    <StepCard number={3} title="Score candidates" agent="Candidate Scoring" phase={phase} run={step.run} error={step.error} stale={step.stale}
               description="Rate each candidate found against the requisition's requirements."
               action={<RunButton label="Score candidates" busy={busy} disabled={candidates.length === 0}
                                  onClick={() => step.start({ requisition_id: id })} />}>

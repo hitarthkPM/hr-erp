@@ -2,10 +2,16 @@
 
 import { revalidatePath } from "next/cache";
 
-import { MeridianError, readRun, rows, saveRow, startRun } from "@/lib/meridian";
-import type { Candidate, Requisition, Run } from "@/lib/types";
+import { MeridianError, rows, saveRow } from "@/lib/meridian";
+import type { Candidate, Requisition } from "@/lib/types";
 
-/** What the screens can do. Each answers `{error}` rather than throwing, so a step can say why. */
+/**
+ * What the screens can do. Each answers `{error}` rather than throwing, so a step can say why.
+ *
+ * ⚠️ **Starting and reading agent runs are NOT here (15 Oct 2026)** — they are `/api/runs/…`.
+ * Next.js runs a page's server actions ONE AT A TIME, so while a start was open (four minutes once)
+ * every other step's poll queued behind it and the page froze until a reload.
+ */
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -25,14 +31,6 @@ export async function saveRequisition(requisition: Requisition): Promise<Result<
   revalidatePath("/");
   revalidatePath(`/requisitions/${requisition.requisition_id}`);
   return result;
-}
-
-export async function runAgent(agent: string, inputs: Record<string, unknown>): Promise<Result<Run>> {
-  return attempt(() => startRun(agent, inputs));
-}
-
-export async function checkRun(agent: string, activityId: string): Promise<Result<Run>> {
-  return attempt(() => readRun(agent, activityId));
 }
 
 export async function candidatesFor(requisitionId: string): Promise<Result<Candidate[]>> {
