@@ -1,5 +1,7 @@
 import "server-only";
 
+import { importPKCS8, SignJWT } from "jose";
+
 import type { Column, Run } from "@/lib/types";
 
 /**
@@ -7,10 +9,13 @@ import type { Column, Run } from "@/lib/types";
  * (`MERIDIAN_URL`). Moving to production is changing that URL.
  *
  * Two credentials, on purpose (13 Oct 2026):
- * - **Agents run on this app's OWN key** (`MERIDIAN_KEY`, from the agent's Invoke page in Meridian),
- *   so every run reads "HR ERP" and the key can start and read runs — nothing else.
+ * - **Agents run as this app's own calling system, "HR ERP"**, so every run reads "HR ERP" and it can
+ *   start and read runs — nothing else. ⚠️ Since 21 Nov 2026 a system proves itself with a KEY PAIR
+ *   (the `usk_` key is gone): this signs a short token for every call with its PRIVATE key
+ *   (`MERIDIAN_PRIVATE_KEY`); Meridian holds only the public half, added under the agent's Invoke →
+ *   Callers → Add a system, which also gives the Client ID (`MERIDIAN_CLIENT_ID`).
  * - **Tables still go as the shared ERP account** (`MERIDIAN_EMAIL`/`_PASSWORD`), whose token is
- *   fetched once and reused until shortly before it expires: a key does not open tables.
+ *   fetched once and reused until shortly before it expires: a system's token does not open tables.
  */
 
 export class MeridianError extends Error {
@@ -24,6 +29,25 @@ function setting(name: string): string {
 }
 
 const base = () => setting("MERIDIAN_URL").replace(/\/+$/, "");
+
+let privateKey: Promise<CryptoKey> | null = null;
+
+/**
+ * This app's token for ONE call, as Meridian's Invoke page → Sign a token shows: `iss` = `sub` = the
+ * Client ID, `aud` = the console's own address (its `MERIDIAN_URL`), `iat` and `exp` from one clock
+ * reading — Meridian refuses a token that lives longer than 300 s. ES256, the key Meridian's
+ * "Generate a key pair" makes. The PEM may be pasted with real line breaks or `\n`.
+ */
+async function systemToken(): Promise<string> {
+  privateKey ??= importPKCS8(setting("MERIDIAN_PRIVATE_KEY").replace(/\\n/g, "\n"), "ES256");
+  const id = setting("MERIDIAN_CLIENT_ID");
+  const now = Math.floor(Date.now() / 1000);
+  return new SignJWT({})
+    .setProtectedHeader({ alg: "ES256" })
+    .setIssuer(id).setSubject(id).setAudience(base())
+    .setIssuedAt(now).setExpirationTime(now + 300)
+    .sign(await privateKey);
+}
 
 let session: { token: string; renewAt: number } | null = null;
 
@@ -43,19 +67,19 @@ async function token(): Promise<string> {
 }
 
 async function call<T>(method: string, path: string, body?: unknown,
-                      { asKey = false, retried = false } = {}): Promise<T> {
+                      { asSystem = false, retried = false } = {}): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${base()}${path}`, {
       method, cache: "no-store",
-      headers: { authorization: `Bearer ${asKey ? setting("MERIDIAN_KEY") : await token()}`,
+      headers: { authorization: `Bearer ${asSystem ? await systemToken() : await token()}`,
                  "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
     throw new MeridianError("Meridian could not be reached.");
   }
-  if (response.status === 401 && !asKey && !retried) {   // the account's token was refused: sign in again
+  if (response.status === 401 && !asSystem && !retried) {   // the account's token was refused: sign in again
     session = null;
     return call<T>(method, path, body, { retried: true });
   }
@@ -92,7 +116,7 @@ export const AGENTS = new Set(["jd-generator", "candidate-sourcing", "candidate-
 export async function startRun(agent: string, inputs: Record<string, unknown>, runId?: string): Promise<Run> {
   const started = await call<Run & { status: string }>(
     "POST", `/api/agents/${encodeURIComponent(agent)}/runs`,
-    { inputs, ...(runId ? { run_id: runId } : {}) }, { asKey: true });
+    { inputs, ...(runId ? { run_id: runId } : {}) }, { asSystem: true });
   // Finished in one go: what it returned is already here. Otherwise read it, for what it waits on.
   return ["completed", "failed", "hitl_rejected"].includes(started.status)
     ? { ...started, waiting: [] }
@@ -101,5 +125,5 @@ export async function startRun(agent: string, inputs: Record<string, unknown>, r
 
 export async function readRun(agent: string, activityId: string): Promise<Run> {
   return call<Run>("GET", `/api/agents/${encodeURIComponent(agent)}/runs/${encodeURIComponent(activityId)}`,
-                   undefined, { asKey: true });
+                   undefined, { asSystem: true });
 }

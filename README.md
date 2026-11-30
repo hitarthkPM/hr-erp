@@ -16,7 +16,7 @@ itself once someone approves. Requisitions and candidates are Meridian's own `Re
 ## Run it
 
 ```bash
-cp .env.example .env.local     # then fill in the shared ERP account
+cp .env.example .env.local     # then fill in the shared ERP account and the private key
 npm install
 npm run dev                    # http://localhost:3005
 ```
@@ -27,11 +27,23 @@ npm run dev                    # http://localhost:3005
 |---|---|
 | `MERIDIAN_URL` | the Meridian console this app calls (server-side only). Locally `http://localhost:3001`; in production its public https URL |
 | `MERIDIAN_PUBLIC_URL` | where a person's browser opens Meridian's Approvals (usually the same) |
-| `MERIDIAN_KEY` | this app's own key, from an agent's **Invoke** page in Meridian (Add a system → "HR ERP", then allow it on each agent). Every run is recorded as started by HR ERP |
-| `MERIDIAN_EMAIL` / `MERIDIAN_PASSWORD` | the shared ERP account — a Meridian login, for TABLES only (a key does not open them) |
+| `MERIDIAN_CLIENT_ID` | this app's Client ID in Meridian — `hr-erp`, the system's name as Meridian slugs it |
+| `MERIDIAN_PRIVATE_KEY` | this app's PRIVATE key (EC P-256, PKCS#8 PEM). Every call to Meridian carries a token it signs, good for 5 minutes; Meridian holds only the public half — JD Generator → **Invoke** → **Add a system** → "HR ERP", paste the public key. Every run is recorded as started by HR ERP |
+| `MERIDIAN_EMAIL` / `MERIDIAN_PASSWORD` | the shared ERP account — a Meridian login, for TABLES only (a system's token does not open them) |
 
-Moving to production is changing `MERIDIAN_URL` and `MERIDIAN_PUBLIC_URL`. The account must
-exist on that installation (`make add-user` there).
+A key pair:
+
+```bash
+openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt > private.pem
+openssl pkey -in private.pem -pubout      # the PUBLIC key — paste it in Meridian
+```
+Put the private key in `MERIDIAN_PRIVATE_KEY` (its line breaks as they are, or as `\n`) and delete
+the file. Or press **Generate a key pair** in Meridian's Add a system and use the file it downloads.
+
+Allow the same system on all four agents (each one's Invoke → Add a system → HR ERP).
+
+Moving to production is changing `MERIDIAN_URL` and `MERIDIAN_PUBLIC_URL`, with a key pair of its
+own for that installation. The account must exist there too (`make add-user`).
 
 ## Deploy (Vercel)
 
@@ -39,13 +51,13 @@ A demo, so the smallest host that runs Next.js: import this repo into Vercel (fr
 auto-detected, no build settings), add the variables above — both URLs set to the Meridian
 console's public https address, e.g. `https://meridian.southindia.cloudapp.azure.com` — and
 deploy. Every push to `main` redeploys. Nothing is added to Meridian's own servers except the
-shared account and this app's calling system (`MERIDIAN_KEY`, from the Invoke page of the
-installation it calls — ⚠️ that installation must have Invoke before this app is pushed). Agent
+shared account and this app's calling system (its PUBLIC key, added on the Invoke page of the
+installation it calls — use a key pair of its own there, never the laptop's). Agent
 runs can take minutes, so the functions are allowed 300 s (`maxDuration` in `src/app/layout.tsx`).
 
 ## How it talks to Meridian
 
-Only `src/lib/meridian.ts` does, from the server — the browser never sees the key, the account or a token.
+Only `src/lib/meridian.ts` does, from the server — the browser never sees the private key, the account or a token.
 
 | Call | Meridian route |
 |---|---|

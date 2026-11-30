@@ -12,8 +12,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 See `README.md`. Rules this app keeps:
 
-- **Only `src/lib/meridian.ts` talks to Meridian**, server-side — agents on this app's own key
-  (`MERIDIAN_KEY`), tables as the shared account. Never call
+- **Only `src/lib/meridian.ts` talks to Meridian**, server-side — agents as this app's own calling
+  system (a key pair: `MERIDIAN_CLIENT_ID` + `MERIDIAN_PRIVATE_KEY`, a 5-minute token signed per call), tables as the shared account. Never call
   Meridian from a client component, and never put the account or a token in the browser.
 - **No data of its own.** Requisitions and candidates are Meridian's tables; in-flight run ids are
   kept in the browser (localStorage) only so a reload picks the watch back up.
