@@ -30,16 +30,30 @@ function setting(name: string): string {
 
 const base = () => setting("MERIDIAN_URL").replace(/\/+$/, "");
 
+/**
+ * The private key as PEM, however it was pasted into a host's settings (30 Nov 2026: Vercel kept the
+ * .env file's surrounding quotes, and every call failed): quotes, `\\n` for line breaks, real line
+ * breaks or one long line — only the base64 between the markers counts, re-wrapped at 64.
+ */
+function pem(value: string): string {
+  const body = value.replace(/\\n/g, "\n").replace(/-----(BEGIN|END) PRIVATE KEY-----/g, "")
+    .replace(/["'\s]/g, "");
+  return `-----BEGIN PRIVATE KEY-----\n${body.match(/.{1,64}/g)?.join("\n") ?? ""}\n-----END PRIVATE KEY-----\n`;
+}
+
 let privateKey: Promise<CryptoKey> | null = null;
 
 /**
  * This app's token for ONE call, as Meridian's Invoke page → Sign a token shows: `iss` = `sub` = the
  * Client ID, `aud` = the console's own address (its `MERIDIAN_URL`), `iat` and `exp` from one clock
  * reading — Meridian refuses a token that lives longer than 300 s. ES256, the key Meridian's
- * "Generate a key pair" makes. The PEM may be pasted with real line breaks or `\n`.
+ * "Generate a key pair" makes.
  */
 async function systemToken(): Promise<string> {
-  privateKey ??= importPKCS8(setting("MERIDIAN_PRIVATE_KEY").replace(/\\n/g, "\n"), "ES256");
+  privateKey ??= importPKCS8(pem(setting("MERIDIAN_PRIVATE_KEY")), "ES256").catch(() => {
+    privateKey = null;
+    throw new MeridianError("MERIDIAN_PRIVATE_KEY could not be read as a private key (PKCS#8, EC P-256).");
+  });
   const id = setting("MERIDIAN_CLIENT_ID");
   const now = Math.floor(Date.now() / 1000);
   return new SignJWT({})
@@ -68,11 +82,13 @@ async function token(): Promise<string> {
 
 async function call<T>(method: string, path: string, body?: unknown,
                       { asSystem = false, retried = false } = {}): Promise<T> {
+  // Signed before the try: a key that cannot be read is said as that, never as "could not be reached".
+  const bearer = asSystem ? await systemToken() : await token();
   let response: Response;
   try {
     response = await fetch(`${base()}${path}`, {
       method, cache: "no-store",
-      headers: { authorization: `Bearer ${asSystem ? await systemToken() : await token()}`,
+      headers: { authorization: `Bearer ${bearer}`,
                  "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
